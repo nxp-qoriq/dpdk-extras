@@ -12,7 +12,6 @@
 #include <linux/ethtool.h>
 #include <linux/if_vlan.h>
 #include <linux/phylink.h>
-#include <linux/fsl/netc_lib.h>
 #include <linux/dim.h>
 #include <net/xdp.h>
 #include <net/tsn.h>
