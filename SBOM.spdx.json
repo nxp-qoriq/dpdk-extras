@@ -2,87 +2,86 @@
   "SPDXID": "SPDXRef-DOCUMENT",
   "spdxVersion": "SPDX-2.3",
   "creationInfo": {
-    "created": "2026-06-02T03:40:16Z",
+    "created": "2026-11-16T01:59:54Z",
     "creators": [
       "Organization: NXP"
     ],
-    "licenseListVersion": "3.26"
+    "licenseListVersion": "3.28"
   },
-  "name": "dpdk-extras-lf-6.18.20-2.0.0",
+  "name": "dpdk-extras-lf-6.18.54-2.2.0",
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://nxp.com/spdx/076f25c7-48ec-4e78-b573-e71bac593cea",
+  "documentNamespace": "https://nxp.com/spdx/9e6301d9-7bff-4a3a-924e-a417e05992ec",
   "packages": [
     {
-      "SPDXID": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea",
+      "SPDXID": "SPDXRef-package-9e6301d9-7bff-4a3a-924e-a417e05992ec",
       "name": "dpdk-extras",
-      "versionInfo": "lf-6.18.20-2.0.0",
+      "versionInfo": "lf-6.18.54-2.2.0",
       "licenseConcluded": "(GPL-2.0-only)",
       "licenseDeclared": "(GPL-2.0-only)",
-      "downloadLocation": "https://github.com/nxp-qoriq/dpdk-extras -b lf-6.18.20-2.0.0",
+      "downloadLocation": "https://github.com/nxp-qoriq/dpdk-extras -b lf-6.18.54-2.2.0",
       "originator": "Organization: NXP",
       "supplier": "NOASSERTION",
       "externalRefs": [],
       "filesAnalyzed": false
     },
     {
-      "SPDXID": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea---ec347af7-b915-4ecf-b7c1-76f9e54b93ed",
+      "SPDXID": "SPDXRef-package-ec347af7-b915-4ecf-b7c1-76f9e54b93ed",
       "name": "dpdk-kmods-dkms",
       "versionInfo": "0~20241120+git",
       "licenseConcluded": "GPL-2.0-only",
       "licenseDeclared": "GPL-2.0-only",
       "homepage": "https://www.dpdk.org",
       "downloadLocation": "NOASSERTION",
-      "originator": "Organization: debian",
+      "originator": "Organization: dpdk-kmods-dkms",
+      "supplier": "NOASSERTION",
+      "externalRefs": [],
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-package-baf3ea7e-409f-44dd-9d91-12788c8c3c42",
+      "name": "Linux Kernel",
+      "versionInfo": "v7.3",
+      "licenseConcluded": "GPL-2.0-only",
+      "licenseDeclared": "GPL-2.0-only",
+      "homepage": "https://www.kernel.org",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: torvalds",
       "supplier": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "OTHER",
-          "referenceLocator": "4b6c1995-6e92-41de-9dfd-73ac0ef7156e",
+          "referenceLocator": "1c47c9b4-69cb-45ec-8f55-c700b7703f37",
           "referenceType": "BlackDuck-ComponentOrigin"
         },
         {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:linux:kernel:7.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:linux:linux_kernel:7.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:o:linux:kernel:7.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:o:linux:linux_kernel:7.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:o:linux:linux_kernel_i40e\\/i40evf:7.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:deb/debian/dpdk-kmods-dkms@0~20241120%2Bgit-1%2Bb1?arch=loong64",
+          "referenceLocator": "pkg:github/torvalds/linux@v7.3",
           "referenceType": "purl"
-        }
-      ],
-      "filesAnalyzed": false
-    },
-    {
-      "SPDXID": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea---1d9860f7-0411-44b0-8fd6-b68041ecce07",
-      "name": "Linux Kernel",
-      "versionInfo": "v5.17-rc1",
-      "licenseConcluded": "GPL-2.0-only",
-      "licenseDeclared": "GPL-2.0-only",
-      "homepage": "http://git.kernel.org/pub/scm/linux/kernel/git/longterm/linux-2.6.34.y.git",
-      "downloadLocation": "NOASSERTION",
-      "originator": "Organization: Linux Kernel",
-      "supplier": "NOASSERTION",
-      "externalRefs": [
-        {
-          "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:linux:kernel:5.17:rc1:*:*:*:*:*:*",
-          "referenceType": "cpe23Type"
-        },
-        {
-          "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:linux:linux_kernel:5.17:rc1:*:*:*:*:*:*",
-          "referenceType": "cpe23Type"
-        },
-        {
-          "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:o:linux:kernel:5.17:rc1:*:*:*:*:*:*",
-          "referenceType": "cpe23Type"
-        },
-        {
-          "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:o:linux:linux_kernel:5.17:rc1:*:*:*:*:*:*",
-          "referenceType": "cpe23Type"
-        },
-        {
-          "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:o:linux:linux_kernel_i40e\\/i40evf:5.17:rc1:*:*:*:*:*:*",
-          "referenceType": "cpe23Type"
         }
       ],
       "filesAnalyzed": false
@@ -92,17 +91,17 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea"
+      "relatedSpdxElement": "SPDXRef-package-9e6301d9-7bff-4a3a-924e-a417e05992ec"
     },
     {
-      "spdxElementId": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea",
+      "spdxElementId": "SPDXRef-package-9e6301d9-7bff-4a3a-924e-a417e05992ec",
       "relationshipType": "DYNAMIC_LINK",
-      "relatedSpdxElement": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea---1d9860f7-0411-44b0-8fd6-b68041ecce07"
+      "relatedSpdxElement": "SPDXRef-package-baf3ea7e-409f-44dd-9d91-12788c8c3c42"
     },
     {
-      "spdxElementId": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea",
+      "spdxElementId": "SPDXRef-package-9e6301d9-7bff-4a3a-924e-a417e05992ec",
       "relationshipType": "DYNAMIC_LINK",
-      "relatedSpdxElement": "SPDXRef-package-076f25c7-48ec-4e78-b573-e71bac593cea---ec347af7-b915-4ecf-b7c1-76f9e54b93ed"
+      "relatedSpdxElement": "SPDXRef-package-ec347af7-b915-4ecf-b7c1-76f9e54b93ed"
     }
   ]
 }
