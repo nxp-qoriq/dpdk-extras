@@ -1567,6 +1567,15 @@ lsinic_fetch_rx_buffer(struct lsinic_ring *rx_ring,
 	rx_buffer->dma = 0;
 	rx_buffer->page = NULL;
 
+	if (unlikely(size > skb_tailroom(skb))) {
+		rx_ring->rx_stats.rx_len_err++;
+		if (net_ratelimit())
+			netdev_warn(rx_ring->netdev,
+				"EP RX len %u > tailroom %u, drop\n",
+				size, skb_tailroom(skb));
+		return skb;
+	}
+
 	/* end copybreak code */
 	skb_put(skb, size);
 
@@ -1790,6 +1799,7 @@ lsinic_fast_clean_rx_irq(struct lsinic_q_vector *q_vector,
 	u8 force_coherent = rx_ring->adapter->force_coherent;
 
 	struct lsinic_rc_rx_len *rx_len;
+	u16 len;
 	struct sk_buff *skb, *new_skb[LSINIC_RX_BURST_SIZE];
 	struct page *new_pg[LSINIC_RX_BURST_SIZE];
 	dma_addr_t new_dma[LSINIC_RX_BURST_SIZE];
@@ -1799,7 +1809,8 @@ lsinic_fast_clean_rx_irq(struct lsinic_q_vector *q_vector,
 		bd_idx = rx_ring->rx_used_idx & (rx_ring->count - 1);
 
 		rx_len = &rx_ring->rc_rx_len[bd_idx];
-		if (!rx_len->total_len)
+		len = INIC_READ_ONCE(rx_len->total_len);
+		if (!len)
 			break;
 
 		if (!((bd_idx + 1) % LSINIC_RX_BURST_SIZE)) {
@@ -1816,7 +1827,7 @@ lsinic_fast_clean_rx_irq(struct lsinic_q_vector *q_vector,
 		}
 
 		/* retrieve a buffer from the ring */
-		skb = lsinic_fetch_rx_buffer(rx_ring, rx_len->total_len, bd_idx);
+		skb = lsinic_fetch_rx_buffer(rx_ring, len, bd_idx);
 
 		/* exit if we failed to retrieve a buffer */
 		if (!skb) {
@@ -1829,6 +1840,11 @@ lsinic_fast_clean_rx_irq(struct lsinic_q_vector *q_vector,
 		rx_len->total_len = 0;
 
 		rx_ring->rx_used_idx++;
+
+		if (unlikely(skb->len != len)) {
+			dev_kfree_skb_any(skb);
+			goto refill;
+		}
 
 		printk_rx("skb->len=%d skb->data_len=%d nr_frags=%d\n",
 			  skb->len, skb->data_len, skb_shinfo(skb)->nr_frags);
@@ -1848,6 +1864,7 @@ lsinic_fast_clean_rx_irq(struct lsinic_q_vector *q_vector,
 			skb_mark_napi_id(skb, &q_vector->napi);
 			lsinic_rx_skb(q_vector, skb);
 		}
+refill:
 		if (alloc) {
 			if (lsinic_fast_rx_bd_set(rx_ring, new_skb, new_pg,
 				new_dma, LSINIC_RX_BURST_SIZE)) {
@@ -1958,6 +1975,7 @@ lsinic_clean_rx_irq(struct lsinic_q_vector *q_vector,
 		struct sk_buff *skb, *new_skb = NULL;
 		struct page *new_pg = NULL;
 		dma_addr_t new_dma;
+		u16 len;
 
 		bd_idx = rx_ring->rx_used_idx & (rx_ring->count - 1);
 
@@ -1972,7 +1990,8 @@ lsinic_clean_rx_irq(struct lsinic_q_vector *q_vector,
 			break;
 
 		/* retrieve a buffer from the ring */
-		skb = lsinic_fetch_rx_buffer(rx_ring, lsinic_desc_len(rx_desc), bd_idx);
+		len = lsinic_desc_len(rx_desc);
+		skb = lsinic_fetch_rx_buffer(rx_ring, len, bd_idx);
 
 		/* exit if we failed to retrieve a buffer */
 		if (!skb) {
@@ -1990,6 +2009,12 @@ lsinic_clean_rx_irq(struct lsinic_q_vector *q_vector,
 		}
 
 		rx_ring->rx_used_idx++;
+
+		if (unlikely(skb->len != len)) {
+			dev_kfree_skb_any(skb);
+			lsinic_rx_bd_set(rx_ring, bd_idx, new_skb, new_pg, new_dma);
+			continue;
+		}
 
 		/* verify the packet layout is correct */
 		/*
@@ -2626,8 +2651,9 @@ lsinic_sw_init(struct lsinic_nic *adapter)
 	u32 max_data_room = LSINIC_READ_REG(&eth_reg->max_data_room);
 
 	if (max_data_room > PAGE_SIZE) {
-		pr_warn("max_data_room(%d) > PAGE_SIZE(%d)\n",
+		pr_warn("max_data_room(%d) > PAGE_SIZE(%d), clamp\n",
 			max_data_room, (u32)PAGE_SIZE);
+		max_data_room = PAGE_SIZE;
 	} else {
 		max_data_room = PAGE_SIZE;
 	}
@@ -3787,7 +3813,8 @@ lsinic_get_stats64(struct net_device *netdev,
 		stats->rx_bytes += ring->stats.bytes;
 		stats->rx_errors += ring->rx_stats.alloc_rx_page_failed +
 			ring->rx_stats.alloc_rx_buff_failed +
-			ring->rx_stats.alloc_rx_dma_failed;
+			ring->rx_stats.alloc_rx_dma_failed +
+			ring->rx_stats.rx_len_err;
 		stats->rx_crc_errors += ring->rx_stats.csum_err;
 	}
 

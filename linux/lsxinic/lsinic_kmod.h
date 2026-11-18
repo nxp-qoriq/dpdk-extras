@@ -118,6 +118,7 @@ struct lsinic_rx_queue_stats {
 	u64 alloc_rx_buff_failed;
 	u64 alloc_rx_dma_failed;
 	u64 csum_err;
+	u64 rx_len_err;
 };
 
 enum lsinic_ring_state_t {
