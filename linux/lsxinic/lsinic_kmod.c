@@ -2673,6 +2673,27 @@ lsinic_sw_init(struct lsinic_nic *adapter)
 	adapter->num_tx_queues = LSINIC_READ_REG(&eth_reg->tx_ring_num);
 	adapter->num_rx_queues = LSINIC_READ_REG(&eth_reg->rx_ring_num);
 
+	/* Ring geometry comes from the untrusted EP, validate it. */
+	if (!adapter->max_qpairs ||
+	    adapter->max_qpairs > LSINIC_RING_MAX_COUNT ||
+	    adapter->num_tx_queues <= 0 ||
+	    adapter->num_tx_queues > adapter->max_qpairs ||
+	    adapter->num_rx_queues <= 0 ||
+	    adapter->num_rx_queues > adapter->max_qpairs ||
+	    !is_power_of_2(adapter->tx_ring_bd_count) ||
+	    adapter->tx_ring_bd_count > LSINIC_BD_ENTRY_COUNT ||
+	    !is_power_of_2(adapter->rx_ring_bd_count) ||
+	    adapter->rx_ring_bd_count > LSINIC_BD_ENTRY_COUNT ||
+	    LSINIC_RING_BD_OFFSET +
+	    LSINIC_RING_PAIR_SIZE((u64)adapter->max_qpairs) >
+	    adapter->rc_ring_win_size) {
+		pr_err("inic: invalid EP ring geometry qp=%d tx=%d/%d rx=%d/%d\n",
+		       adapter->max_qpairs,
+		       adapter->num_tx_queues, adapter->tx_ring_bd_count,
+		       adapter->num_rx_queues, adapter->rx_ring_bd_count);
+		return -EINVAL;
+	}
+
 	set_bit(__LSINIC_DOWN, &adapter->state);
 
 	return 0;
