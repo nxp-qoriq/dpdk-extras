@@ -117,18 +117,22 @@ static long nxp_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		alloc_info->offset = start * chunk_size;
 		alloc_info->chunks = req.chunks;
 		alloc_info->mem_cp = req.mem_cp;
-		list_add_tail(&alloc_info->node, &priv->alloc_usmem_list);
 		bitmap_set(udev->chunk_bitmap, start, req.chunks);
 
 		mutex_unlock(&mem_lock);
 
 		req.offset = start * chunk_size;
 		if (copy_to_user((void __user *)arg, &req, sizeof(req))) {
+			mutex_lock(&mem_lock);
 			bitmap_clear(udev->chunk_bitmap, start, req.chunks);
-			list_del(&alloc_info->node);
+			mutex_unlock(&mem_lock);
 			kfree(alloc_info);
 			return -EFAULT;
 		}
+		/* Publish only after the copy succeeded, so nothing can see it earlier */
+		mutex_lock(&mem_lock);
+		list_add_tail(&alloc_info->node, &priv->alloc_usmem_list);
+		mutex_unlock(&mem_lock);
 		return 0;
 	} else if (cmd == IOCTL_GET_MEM_INFO) {
 		struct nxp_usmem_info info = {0};
