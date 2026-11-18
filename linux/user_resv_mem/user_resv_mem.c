@@ -100,6 +100,9 @@ static long nxp_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
 			return -EFAULT;
 
+		if (req.chunks <= 0 || req.chunks > udev->total_chunks)
+			return -EINVAL;
+
 		mutex_lock(&mem_lock);
 		start = bitmap_find_next_zero_area(udev->chunk_bitmap, udev->total_chunks, 0,
 				req.chunks, 0);
