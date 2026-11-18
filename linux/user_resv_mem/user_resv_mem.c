@@ -66,6 +66,7 @@ struct nxp_usmem_alloc_info {
 	int chunks;
 	enum nxp_mem_cp mem_cp;
 	struct list_head node;
+	int map_cnt;	/* live mappings of this allocation, under mem_lock */
 };
 
 struct nxp_us_mem {
@@ -159,8 +160,15 @@ static long nxp_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			if (req.offset != info->offset)
 				continue;
 			start = info->offset / chunk_size;
+			if (info->map_cnt) {
+				mutex_unlock(&mem_lock);
+				return -EBUSY;
+			}
 			if (req.chunks != info->chunks)
 				pr_debug("free all chunks for this allocation.\n");
+			/* Revoke user mappings before the chunks can be reused */
+			unmap_mapping_range(file->f_mapping, info->offset,
+					    (loff_t)info->chunks * chunk_size, 1);
 			bitmap_clear(udev->chunk_bitmap, start, info->chunks);
 			list_del(&info->node);
 			kfree(info);
@@ -189,6 +197,29 @@ static int nxp_open(struct inode *inode, struct file *file)
 	return 0;
 }
 
+static void nxp_vma_open(struct vm_area_struct *vma)
+{
+	struct nxp_usmem_alloc_info *info = vma->vm_private_data;
+
+	mutex_lock(&mem_lock);
+	info->map_cnt++;
+	mutex_unlock(&mem_lock);
+}
+
+static void nxp_vma_close(struct vm_area_struct *vma)
+{
+	struct nxp_usmem_alloc_info *info = vma->vm_private_data;
+
+	mutex_lock(&mem_lock);
+	info->map_cnt--;
+	mutex_unlock(&mem_lock);
+}
+
+static const struct vm_operations_struct nxp_vm_ops = {
+	.open = nxp_vma_open,
+	.close = nxp_vma_close,
+};
+
 static int nxp_mmap(struct file *file, struct vm_area_struct *vma)
 {
 	struct nxp_usmem_priv *priv = file->private_data;
@@ -196,9 +227,9 @@ static int nxp_mmap(struct file *file, struct vm_area_struct *vma)
 	unsigned long offset = vma->vm_pgoff << PAGE_SHIFT;
 	unsigned long physical = dev->mem_phys_base + offset;
 	unsigned long size = vma->vm_end - vma->vm_start;
-	struct nxp_usmem_alloc_info *info, *tmp;
+	struct nxp_usmem_alloc_info *info, *tmp, *found = NULL;
 	enum nxp_mem_cp mem_cp = NXP_CP_DEFAULT;
-	int found = 0;
+	int ret;
 
 	if (offset >= dev->mem_size || (offset + size) > dev->mem_size)
 		return -EINVAL;
@@ -210,14 +241,16 @@ static int nxp_mmap(struct file *file, struct vm_area_struct *vma)
 				offset < (info->offset + (info->chunks * chunk_size))) {
 			if (size <= (info->offset + (info->chunks * chunk_size)) - offset) {
 				mem_cp = info->mem_cp;
-				found = 1;
+				/* Count it under the lock so a racing release gets -EBUSY */
+				info->map_cnt++;
+				found = info;
 				break;
 			}
 		}
 	}
 	mutex_unlock(&mem_lock);
 
-	if (found == 0) {
+	if (!found) {
 		pr_err("Wrong mmap offset 0x%lx or size 0x%lx\n", offset, size);
 		return -EINVAL;
 	}
@@ -244,8 +277,18 @@ static int nxp_mmap(struct file *file, struct vm_area_struct *vma)
 
 	pr_info("offset %lx Memory map in mode %d (1:WC, 2:WB, 3:WT, 0:%s)\n",
 			offset, mem_cp, cache_policy);
-	return io_remap_pfn_range(vma, vma->vm_start, physical >> PAGE_SHIFT, size,
+	ret = io_remap_pfn_range(vma, vma->vm_start, physical >> PAGE_SHIFT, size,
 			vma->vm_page_prot);
+	if (ret) {
+		/* vm_ops->close is not called when .mmap fails */
+		mutex_lock(&mem_lock);
+		found->map_cnt--;
+		mutex_unlock(&mem_lock);
+		return ret;
+	}
+	vma->vm_private_data = found;
+	vma->vm_ops = &nxp_vm_ops;
+	return 0;
 }
 
 static int nxp_release(struct inode *inode, struct file *file)
