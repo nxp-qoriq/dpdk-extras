@@ -474,6 +474,8 @@ static struct platform_driver nxp_usmem_driver = {
 	.driver = {
 		.name = "nxp_user_resv_mem",
 		.of_match_table = nxp_usmem_of_match,
+		/* No sysfs unbind: remove() would free state used by open fds */
+		.suppress_bind_attrs = true,
 	},
 };
 module_platform_driver(nxp_usmem_driver);
