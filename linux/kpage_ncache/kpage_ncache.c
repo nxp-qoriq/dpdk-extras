@@ -27,13 +27,7 @@
 
 bool TKT340553_SW_WORKAROUND = 1;
 static int mair_idx;
-static bool dev_open = false;
-
-/* Page Table levels */
-static pgd_t *pgd;
-static p4d_t *p4d;
-static pud_t *pud;
-static pmd_t *pmd;
+static unsigned long dev_open;
 
 typedef struct tlb_info {
 	struct vm_area_struct* vma;
@@ -82,10 +76,9 @@ static int
 kpg_nc_dev_open(struct inode *inode, struct file *file)
 {
 	/* Device busy? */
-	if (dev_open)
+	if (test_and_set_bit(0, &dev_open))
 		return -EBUSY;
 
-	dev_open = 1;
 	return 0;
 }
 
@@ -93,7 +86,7 @@ static int
 kpg_nc_dev_release(struct inode *inode, struct file *file)
 {
 	/* Reset device */
-	dev_open = 0;
+	clear_bit(0, &dev_open);
 	return 0;
 }
 
@@ -116,13 +109,17 @@ kpg_nc_ioctl(struct file *file, unsigned int ioctl_num, unsigned long ioctl_para
 			struct vm_area_struct *vma;
 			tlb_info_t info;
 			struct mm_struct *md;
+			pgd_t *pgd;
+			p4d_t *p4d;
+			pud_t *pud;
+			pmd_t *pmd;
 			pmd_t pmd_val;
 			int attr_idx;
 
 			pr_debug("Got IOCTL KPG_NC_IOCTL_UPDATE\n");
-			if (raw_copy_from_user(&pg_addr, (void *)ioctl_param, sizeof(pg_addr)))
+			if (copy_from_user(&pg_addr, (void __user *)ioctl_param, sizeof(pg_addr)))
 				return -1;
-			if (!pg_addr) {
+			if (!pg_addr || !access_ok((void __user *)pg_addr, PAGE_SIZE)) {
 				pr_err("Invalid page addr\n");
 				return -1;
 			}
@@ -137,12 +134,26 @@ kpg_nc_ioctl(struct file *file, unsigned int ioctl_num, unsigned long ioctl_para
 				return -1;
 			}
 			mmap_write_lock(md);
-			pgd = pgd_offset(md, pg_addr);
-			p4d = p4d_offset(pgd, pg_addr);
-			pud = pud_offset(p4d, pg_addr);
-			pmd = pmd_offset(pud, pg_addr);
+			vma = find_vma(md, pg_addr);
+			if (!vma || pg_addr < vma->vm_start) {
+				pr_err("Invalid VMA for page addr\n");
+				goto err_unlock;
+			}
 
-			pmd_val.pmd = pmd->pmd;
+			pgd = pgd_offset(md, pg_addr);
+			if (pgd_none(*pgd) || pgd_bad(*pgd))
+				goto err_walk;
+			p4d = p4d_offset(pgd, pg_addr);
+			if (p4d_none(*p4d) || p4d_bad(*p4d))
+				goto err_walk;
+			pud = pud_offset(p4d, pg_addr);
+			if (pud_none(*pud) || pud_bad(*pud))
+				goto err_walk;
+			pmd = pmd_offset(pud, pg_addr);
+			pmd_val = READ_ONCE(*pmd);
+			if (pmd_none(pmd_val) || !pmd_leaf(pmd_val))
+				goto err_walk;
+
 			pr_debug("-----------------------------\n");
 			pr_debug("Page addr: 0x%lX\n", pg_addr);
 			pr_debug("PGD = 0x%lX\n", (size_t)pgd->pgd);
@@ -162,12 +173,6 @@ kpg_nc_ioctl(struct file *file, unsigned int ioctl_num, unsigned long ioctl_para
 					(size_t)pmd_val.pmd, (int)(pmd_val.pmd >> 2) & 7);
 
 				/* Invalidate TLB for each CPU */
-				vma = find_vma(md, pg_addr);
-				if (vma == NULL) {
-					pr_err("Invalid VMA: Not able to invalidate TLB.\n");
-					mmap_write_unlock(md);
-					return -1;
-				}
 				info.vma = vma;
 				info.pg_addr = pg_addr;
 				on_each_cpu(tlb_update, &info, 1);
@@ -177,6 +182,12 @@ kpg_nc_ioctl(struct file *file, unsigned int ioctl_num, unsigned long ioctl_para
 			mmap_write_unlock(md);
 
 			return 0;
+err_walk:
+			pr_err("Page addr 0x%lX not backed by a PMD block mapping\n",
+				pg_addr);
+err_unlock:
+			mmap_write_unlock(md);
+			return -1;
 		}
 	default:
 		pr_warn("Unsupported IOCTL 0x%X num\n", ioctl_num);
